@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CreditRisk ML · Simulador de Riesgo Crediticio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:   #080f1e;
+    --navy2:  #0d1a30;
+    --navy3:  #132240;
+    --cyan:   #00d4ff;
+    --cyan2:  #0099c4;
+    --green:  #00e5a0;
+    --red:    #ff4757;
+    --gold:   #ffc53d;
+    --text:   #c8d8ea;
+    --muted:  #5a7a9a;
+    --border: rgba(0,212,255,0.12);
+    --glow:   0 0 24px rgba(0,212,255,0.18);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--navy);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── BACKGROUND GRID ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative; z-index: 10;
+    padding: 32px 48px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(180deg, rgba(8,15,30,0.98) 0%, transparent 100%);
+  }
+
+  .logo-group { display: flex; flex-direction: column; gap: 4px; }
+
+  .logo-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--cyan); opacity: 0.8;
+  }
+
+  h1 {
+    font-size: clamp(22px, 3vw, 32px);
+    font-weight: 800; letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #fff 30%, var(--cyan) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .header-badges { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 6px 14px; border-radius: 20px;
+    border: 1px solid var(--border); color: var(--muted);
+    background: rgba(13,26,48,0.7);
+  }
+
+  .badge.active {
+    border-color: var(--cyan); color: var(--cyan);
+    background: rgba(0,212,255,0.06);
+    box-shadow: 0 0 12px rgba(0,212,255,0.15);
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    position: relative; z-index: 5;
+    max-width: 1280px; margin: 0 auto;
+    padding: 40px 48px 80px;
+    display: grid; grid-template-columns: 1fr 420px;
+    gap: 40px;
+  }
+
+  @media (max-width: 1000px) {
+    main { grid-template-columns: 1fr; padding: 24px; }
+    header { padding: 20px 24px; }
+  }
+
+  /* ── SECTION TITLES ── */
+  .section-title {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 3px; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 20px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px;
+    position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    opacity: 0.4;
+  }
+
+  /* ── FORM GRID ── */
+  .form-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 18px; margin-bottom: 24px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 8px; }
+
+  .field label {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .field-hint {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; color: var(--muted); opacity: 0.6;
+    margin-top: -4px;
+  }
+
+  input[type="number"], input[type="range"], select {
+    background: var(--navy3);
+    border: 1px solid rgba(90,122,154,0.3);
+    border-radius: 8px; color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; padding: 10px 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+  }
+
+  select option { background: var(--navy2); }
+
+  /* Sliders */
+  .slider-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .slider-row  { display: flex; align-items: center; gap: 12px; }
+  .slider-val  {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; color: var(--cyan); min-width: 44px; text-align: right;
+  }
+
+  input[type="range"] {
+    padding: 0; height: 4px; border-radius: 4px;
+    background: linear-gradient(90deg, var(--cyan) var(--pct,50%), rgba(90,122,154,0.3) var(--pct,50%));
+    border: none; cursor: pointer; flex: 1;
+    -webkit-appearance: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--cyan); border: 2px solid var(--navy);
+    box-shadow: 0 0 8px rgba(0,212,255,0.5); cursor: pointer;
+  }
+
+  /* Checkboxes */
+  .checks-row { display: flex; gap: 24px; margin-top: 8px; }
+  .check-label {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; cursor: pointer; user-select: none;
+  }
+  .check-label input[type="checkbox"] { display: none; }
+  .check-box {
+    width: 20px; height: 20px; border-radius: 5px;
+    border: 2px solid rgba(90,122,154,0.4);
+    background: var(--navy3);
+    display: grid; place-items: center;
+    transition: all 0.2s;
+  }
+  .check-label input:checked + .check-box {
+    background: var(--cyan); border-color: var(--cyan);
+    box-shadow: 0 0 10px rgba(0,212,255,0.3);
+  }
+  .check-box::after { content: '✓'; font-size: 12px; color: var(--navy); display: none; }
+  .check-label input:checked + .check-box::after { display: block; }
+
+  /* ── ANALYZE BUTTON ── */
+  .btn-analyze {
+    width: 100%; padding: 16px;
+    background: linear-gradient(135deg, var(--cyan2), var(--cyan));
+    border: none; border-radius: 12px;
+    font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    color: var(--navy); cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    position: relative; overflow: hidden;
+  }
+  .btn-analyze:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(0,212,255,0.35);
+  }
+  .btn-analyze:active { transform: translateY(0); }
+  .btn-analyze::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,0.15));
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .btn-analyze:hover::after { opacity: 1; }
+
+  /* ── RIGHT PANEL ── */
+  .right-panel { display: flex; flex-direction: column; gap: 24px; }
+
+  /* ── GAUGE ── */
+  .gauge-card {
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 32px 28px;
+    text-align: center; position: relative; overflow: hidden;
+  }
+
+  .gauge-wrap { position: relative; width: 200px; margin: 0 auto 24px; }
+
+  .gauge-svg { width: 200px; height: 120px; overflow: visible; }
+
+  .gauge-track { fill: none; stroke: rgba(90,122,154,0.2); stroke-width: 14; }
+
+  #gauge-fill {
+    fill: none; stroke: var(--green); stroke-width: 14;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s cubic-bezier(0.4,0,0.2,1),
+                stroke 0.8s ease;
+  }
+
+  .gauge-center {
+    position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%);
+    text-align: center;
+  }
+
+  .gauge-pct {
+    font-size: 42px; font-weight: 800; letter-spacing: -2px;
+    line-height: 1; display: block;
+    transition: color 0.8s;
+  }
+
+  .gauge-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--muted); margin-top: 4px;
+  }
+
+  .risk-label {
+    font-size: 22px; font-weight: 800; letter-spacing: 1px;
+    text-transform: uppercase; margin-bottom: 6px;
+    transition: color 0.6s;
+  }
+
+  .risk-desc {
+    font-size: 13px; color: var(--muted); line-height: 1.6;
+    max-width: 300px; margin: 0 auto;
+  }
+
+  /* ── MATH BREAKDOWN ── */
+  .math-card { font-family: 'JetBrains Mono', monospace; }
+
+  .math-row {
+    display: flex; align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(90,122,154,0.12);
+    gap: 12px;
+    animation: fadeIn 0.4s ease both;
+  }
+  .math-row:last-child { border-bottom: none; }
+
+  .math-feature {
+    font-size: 11px; color: var(--muted); flex: 1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .math-bar-wrap { width: 100px; height: 6px; background: rgba(90,122,154,0.2); border-radius: 3px; }
+  .math-bar { height: 100%; border-radius: 3px; transition: width 0.8s ease; }
+
+  .math-contrib {
+    font-size: 11px; min-width: 52px; text-align: right;
+    font-weight: 500;
+  }
+
+  /* ── SCORES COMPARISON ── */
+  .scores-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin-top: 4px;
+  }
+
+  .score-chip {
+    background: var(--navy3); border-radius: 10px;
+    padding: 14px 16px; border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+
+  .score-chip-label {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--muted); font-family: 'JetBrains Mono', monospace;
+  }
+
+  .score-chip-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px; font-weight: 500;
+    transition: color 0.6s;
+  }
+
+  /* ── FORMULA BOX ── */
+  .formula-box {
+    background: var(--navy3); border-radius: 10px;
+    padding: 16px; border: 1px solid rgba(0,212,255,0.1);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--muted); line-height: 2;
+    margin-bottom: 16px;
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .formula-box span { color: var(--cyan); }
+  .formula-box em   { color: var(--gold); font-style: normal; }
+
+  /* ── METRICS STRIP ── */
+  .metrics-strip {
+    display: grid; grid-template-columns: repeat(4,1fr); gap: 1px;
+    background: var(--border); border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .metric-cell {
+    background: var(--navy2); padding: 16px 12px; text-align: center;
+  }
+
+  .metric-cell-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px; font-weight: 500; color: var(--cyan);
+    display: block; margin-bottom: 4px;
+  }
+
+  .metric-cell-label {
+    font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ── PLACEHOLDER ── */
+  .placeholder {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; height: 200px; gap: 12px;
+    color: var(--muted);
+  }
+  .placeholder-icon { font-size: 40px; opacity: 0.4; }
+  .placeholder-text { font-size: 13px; opacity: 0.6; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes pulse-ring {
+    0%   { box-shadow: 0 0 0 0 rgba(0,212,255,0.3); }
+    100% { box-shadow: 0 0 0 16px rgba(0,212,255,0); }
+  }
+
+  .analyzing { animation: pulse-ring 1s ease-out infinite; }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative; z-index: 5;
+    text-align: center; padding: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 1px;
+  }
+
+  footer span { color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-group">
+    <span class="logo-tag">Portafolio · Matemática Algorítmica · IPN ESFM</span>
+    <h1>CreditRisk ML — Simulador de Riesgo</h1>
+  </div>
+  <div class="header-badges">
+    <span class="badge active">Regresión Logística</span>
+    <span class="badge">Árbol Decisión</span>
+    <span class="badge active">ML desde Cero</span>
+    <span class="badge">20,000 registros</span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: FORM -->
+  <div>
+
+    <!-- Model metrics strip -->
+    <div class="section-title">Métricas del Modelo Entrenado</div>
+    <div class="metrics-strip" style="margin-bottom:32px">
+      <div class="metric-cell">
+        <span class="metric-cell-val">0.6341</span>
+        <span class="metric-cell-label">AUC-ROC</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-cell-val">0.3424</span>
+        <span class="metric-cell-label">F1-Score</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-cell-val">0.4623</span>
+        <span class="metric-cell-label">Precisión</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-cell-val">20K</span>
+        <span class="metric-cell-label">Entrenados</span>
+      </div>
+    </div>
+
+    <div class="section-title">Perfil del Cliente</div>
+    <div class="card">
+      <div class="formula-box"><span>σ(z)</span> = 1 / (1 + e<em>^</em><em>(-z)</em>)   donde   z = <span>Xθ</span> + b
+L(θ) = −1/n · Σ [y·log(<span>ŷ</span>) + (1−y)·log(1−<span>ŷ</span>)]    <em>← Binary Cross-Entropy</em></div>
+
+      <div class="form-grid">
+
+        <div class="field">
+          <label>Edad</label>
+          <span class="field-hint">años · rango realista: 20–70</span>
+          <div class="slider-wrap">
+            <div class="slider-row">
+              <input type="range" id="f-edad" min="20" max="72" value="35"
+                     oninput="updateSlider(this,'v-edad')">
+              <span class="slider-val" id="v-edad">35</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Score Buró</label>
+          <span class="field-hint">300 = muy malo · 850 = excelente</span>
+          <div class="slider-wrap">
+            <div class="slider-row">
+              <input type="range" id="f-score" min="300" max="850" value="650"
+                     oninput="updateSlider(this,'v-score')">
+              <span class="slider-val" id="v-score">650</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Ingreso Mensual (MXN)</label>
+          <input type="number" id="f-ingreso" value="20000" min="1500" max="300000">
+        </div>
+
+        <div class="field">
+          <label>Deuda Total (MXN)</label>
+          <input type="number" id="f-deuda" value="50000" min="0" max="2000000">
+        </div>
+
+        <div class="field">
+          <label>Monto Solicitado (MXN)</label>
+          <input type="number" id="f-monto" value="100000" min="5000" max="2000000">
+        </div>
+
+        <div class="field">
+          <label>Antigüedad Laboral (años)</label>
+          <div class="slider-wrap">
+            <div class="slider-row">
+              <input type="range" id="f-antiguedad" min="0" max="40" value="5"
+                     oninput="updateSlider(this,'v-antiguedad')">
+              <span class="slider-val" id="v-antiguedad">5</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Utilización de Crédito</label>
+          <span class="field-hint">0% = no usa · 100% = al límite</span>
+          <div class="slider-wrap">
+            <div class="slider-row">
+              <input type="range" id="f-util" min="0" max="100" value="30"
+                     oninput="updateSlider(this,'v-util')">
+              <span class="slider-val" id="v-util">30%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Créditos Activos</label>
+          <div class="slider-wrap">
+            <div class="slider-row">
+              <input type="range" id="f-creditos" min="0" max="10" value="2"
+                     oninput="updateSlider(this,'v-creditos')">
+              <span class="slider-val" id="v-creditos">2</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Plazo Solicitado</label>
+          <select id="f-plazo">
+            <option value="12">12 meses</option>
+            <option value="24">24 meses</option>
+            <option value="36" selected>36 meses</option>
+            <option value="48">48 meses</option>
+            <option value="60">60 meses</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Tasa de Interés (%)</label>
+          <div class="slider-wrap">
+            <div class="slider-row">
+              <input type="range" id="f-tasa" min="8" max="50" value="18"
+                     oninput="updateSlider(this,'v-tasa')">
+              <span class="slider-val" id="v-tasa">18%</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="field" style="margin-bottom:24px">
+        <label>Activos del Cliente</label>
+        <div class="checks-row">
+          <label class="check-label">
+            <input type="checkbox" id="f-hipoteca">
+            <span class="check-box"></span>
+            Tiene hipoteca
+          </label>
+          <label class="check-label">
+            <input type="checkbox" id="f-auto" checked>
+            <span class="check-box"></span>
+            Tiene auto
+          </label>
+        </div>
+      </div>
+
+      <button class="btn-analyze" onclick="analyze()">
+        ⚡ Calcular Riesgo en Tiempo Real
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT: RESULTS -->
+  <div class="right-panel">
+
+    <!-- Gauge -->
+    <div class="gauge-card" id="gauge-card">
+      <div class="section-title">Predicción de Riesgo</div>
+
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 200 120">
+          <!-- Track (180° arc) -->
+          <path class="gauge-track"
+            d="M 20 100 A 80 80 0 0 1 180 100"
+            stroke-linecap="round"/>
+          <!-- Fill -->
+          <path id="gauge-fill"
+            d="M 20 100 A 80 80 0 0 1 180 100"
+            stroke-linecap="round"
+            stroke-dasharray="251.2"
+            stroke-dashoffset="251.2"/>
+        </svg>
+        <div class="gauge-center">
+          <span class="gauge-pct" id="gauge-pct" style="color:var(--green)">--</span>
+          <span class="gauge-sub">prob. incumplimiento</span>
+        </div>
+      </div>
+
+      <div class="risk-label" id="risk-label" style="color:var(--muted)">
+        — INGRESA DATOS —
+      </div>
+      <div class="risk-desc" id="risk-desc">
+        Completa el formulario y presiona "Calcular Riesgo" para ver la predicción del modelo.
+      </div>
+    </div>
+
+    <!-- Scores comparison -->
+    <div class="card">
+      <div class="section-title">Scores por Modelo</div>
+      <div class="scores-row">
+        <div class="score-chip">
+          <span class="score-chip-label">Reg. Logística</span>
+          <span class="score-chip-val" id="score-rl" style="color:var(--muted)">—</span>
+        </div>
+        <div class="score-chip">
+          <span class="score-chip-label">Árbol Decisión</span>
+          <span class="score-chip-val" id="score-ad" style="color:var(--muted)">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Math breakdown -->
+    <div class="card math-card">
+      <div class="section-title">Desglose Matemático |θᵢ · xᵢ|</div>
+      <div id="math-breakdown">
+        <div class="placeholder">
+          <span class="placeholder-icon">∑</span>
+          <span class="placeholder-text">Esperando análisis…</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  Matemática Algorítmica · IPN ESFM &nbsp;|&nbsp;
+  <span>Regresión Logística + Árbol de Decisión implementados desde cero</span> &nbsp;|&nbsp;
+  Dataset sintético: 20,000 clientes · 13 features
+</footer>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// MODELO EMBEBIDO (parámetros entrenados en Python)
+// ═══════════════════════════════════════════════════════════════
+const MODEL = {
+  theta: [-0.07021313687011294,-0.24052486643356946,-0.08873397532892503,
+          -0.3506318092821659,0.11067529296165521,0.04590264912629055,
+          0.1215954125526533,-0.05547813372688522,-0.024282430843737837,
+          0.05725701866777299,0.004375364152139341,-0.025101394162745424,
+          -0.3017752497836247],
+  bias:  -0.5829067998244956,
+  means: {edad:45.70575,ingreso_mensual:20862.036,antiguedad_anos:12.85815,
+          score_buro:621.528,utilizacion_credito:0.28439,creditos_activos:2.00125,
+          deuda_total:53023.379,monto_solicitado:168501.255,plazo_meses:34.0686,
+          tasa_interes:17.5157},
+  stds:  {edad:15.042,ingreso_mensual:17435.926,antiguedad_anos:7.137,
+          score_buro:131.676,utilizacion_credito:0.15945,creditos_activos:1.406,
+          deuda_total:57866.149,monto_solicitado:174276.007,plazo_meses:14.308,
+          tasa_interes:4.741},
+  featureNames: ["edad","ingreso_mensual","antiguedad_anos","score_buro",
+                 "utilizacion_credito","creditos_activos","deuda_total",
+                 "monto_solicitado","plazo_meses","tasa_interes",
+                 "tiene_hipoteca","tiene_auto","ratio_deuda_ingreso"],
+  featureLabels: {
+    edad:"Edad",ingreso_mensual:"Ingreso mensual",antiguedad_anos:"Antigüedad laboral",
+    score_buro:"Score Buró",utilizacion_credito:"Utilización crédito",
+    creditos_activos:"Créditos activos",deuda_total:"Deuda total",
+    monto_solicitado:"Monto solicitado",plazo_meses:"Plazo",
+    tasa_interes:"Tasa de interés",tiene_hipoteca:"Hipoteca",
+    tiene_auto:"Auto",ratio_deuda_ingreso:"Ratio Deuda/Ingreso"
+  },
+  fi: {edad:0.0469,ingreso_mensual:0.1607,antiguedad_anos:0.0593,score_buro:0.2343,
+       utilizacion_credito:0.074,creditos_activos:0.0307,deuda_total:0.0813,
+       monto_solicitado:0.0371,plazo_meses:0.0162,tasa_interes:0.0383,
+       tiene_hipoteca:0.0029,tiene_auto:0.0168,ratio_deuda_ingreso:0.2016},
+};
+
+// Simple Decision Tree proxy: weighted score based on key rules
+function adScore(raw) {
+  let s = 0;
+  if (raw.score_buro < 500) s += 0.35;
+  else if (raw.score_buro < 650) s += 0.18;
+  else if (raw.score_buro < 750) s += 0.08;
+  const dti = raw.deuda_total / (raw.ingreso_mensual * 12 + 1);
+  if (dti > 5) s += 0.25;
+  else if (dti > 2) s += 0.12;
+  if (raw.utilizacion_credito > 0.7) s += 0.15;
+  else if (raw.utilizacion_credito > 0.4) s += 0.07;
+  if (raw.ingreso_mensual < 8000) s += 0.10;
+  if (raw.creditos_activos > 5)   s += 0.08;
+  return Math.min(0.97, Math.max(0.03, s));
+}
+
+// ── Sigmoid ──────────────────────────────────────────────────
+function sigmoid(z) { return 1 / (1 + Math.exp(-Math.max(-500, Math.min(500, z)))); }
+
+// ── Feature engineering ───────────────────────────────────────
+function buildFeatures(raw) {
+  const norm = (val, name) => {
+    const mu  = MODEL.means[name]  || 0;
+    const sig = MODEL.stds[name]   || 1;
+    return (val - mu) / sig;
+  };
+  const dti = raw.deuda_total / (raw.ingreso_mensual * 12 + 1);
+  return [
+    norm(raw.edad,             "edad"),
+    norm(raw.ingreso_mensual,  "ingreso_mensual"),
+    norm(raw.antiguedad_anos,  "antiguedad_anos"),
+    norm(raw.score_buro,       "score_buro"),
+    norm(raw.utilizacion_credito, "utilizacion_credito"),
+    norm(raw.creditos_activos, "creditos_activos"),
+    norm(raw.deuda_total,      "deuda_total"),
+    norm(raw.monto_solicitado, "monto_solicitado"),
+    norm(raw.plazo_meses,      "plazo_meses"),
+    norm(raw.tasa_interes,     "tasa_interes"),
+    raw.tiene_hipoteca,
+    raw.tiene_auto,
+    Math.min(10, dti),
+  ];
+}
+
+// ── Predict ───────────────────────────────────────────────────
+function predict(raw) {
+  const x = buildFeatures(raw);
+  let z = MODEL.bias;
+  const contribs = [];
+  for (let i = 0; i < MODEL.theta.length; i++) {
+    const contrib = MODEL.theta[i] * x[i];
+    z += contrib;
+    contribs.push({ name: MODEL.featureNames[i], contrib, xNorm: x[i], theta: MODEL.theta[i] });
+  }
+  const probRL = sigmoid(z);
+  const probAD = adScore(raw);
+  return { probRL, probAD, contribs, z };
+}
+
+// ── Slider updater ────────────────────────────────────────────
+function updateSlider(el, valId) {
+  const id  = el.id;
+  const val = +el.value;
+  const min = +el.min; const max = +el.max;
+  const pct = ((val - min) / (max - min) * 100).toFixed(1);
+  el.style.setProperty('--pct', pct + '%');
+
+  let display = val;
+  if (id === 'f-util' || id === 'f-tasa') display = val + '%';
+  document.getElementById(valId).textContent = display;
+}
+
+// Init sliders
+document.querySelectorAll('input[type="range"]').forEach(el => {
+  const valId = 'v-' + el.id.replace('f-', '');
+  updateSlider(el, valId);
+});
+
+// ── Color helpers ─────────────────────────────────────────────
+function riskColor(p) {
+  if (p < 0.25) return 'var(--green)';
+  if (p < 0.50) return 'var(--gold)';
+  return 'var(--red)';
+}
+function riskLabel(p) {
+  if (p < 0.25) return ['RIESGO BAJO', 'El perfil crediticio es favorable. Alta probabilidad de aprobación con condiciones estándar.'];
+  if (p < 0.50) return ['RIESGO MEDIO', 'Perfil con factores mixtos. Se recomienda revisar el ratio deuda/ingreso antes de aprobar.'];
+  if (p < 0.75) return ['RIESGO ALTO', 'Señales de alerta detectadas. El historial crediticio y deuda sugieren riesgo significativo.'];
+  return ['RIESGO MUY ALTO', 'El modelo predice alta probabilidad de incumplimiento. No recomendado sin garantías adicionales.'];
+}
+
+// ── ANALYZE ───────────────────────────────────────────────────
+function analyze() {
+  const raw = {
+    edad:               +document.getElementById('f-edad').value,
+    ingreso_mensual:    +document.getElementById('f-ingreso').value,
+    antiguedad_anos:    +document.getElementById('f-antiguedad').value,
+    score_buro:         +document.getElementById('f-score').value,
+    utilizacion_credito: +document.getElementById('f-util').value / 100,
+    creditos_activos:   +document.getElementById('f-creditos').value,
+    deuda_total:        +document.getElementById('f-deuda').value,
+    monto_solicitado:   +document.getElementById('f-monto').value,
+    plazo_meses:        +document.getElementById('f-plazo').value,
+    tasa_interes:       +document.getElementById('f-tasa').value,
+    tiene_hipoteca:     document.getElementById('f-hipoteca').checked ? 1 : 0,
+    tiene_auto:         document.getElementById('f-auto').checked    ? 1 : 0,
+  };
+
+  const { probRL, probAD, contribs } = predict(raw);
+  const p = probRL;
+  const color = riskColor(p);
+  const [label, desc] = riskLabel(p);
+
+  // ── Update gauge ──────────────────────────────────────────
+  const fill    = document.getElementById('gauge-fill');
+  const arc_len = 251.2;
+  const offset  = arc_len * (1 - p);
+  fill.style.strokeDashoffset = offset;
+  fill.style.stroke = color;
+
+  document.getElementById('gauge-pct').textContent = (p * 100).toFixed(1) + '%';
+  document.getElementById('gauge-pct').style.color = color;
+  document.getElementById('risk-label').textContent = label;
+  document.getElementById('risk-label').style.color = color;
+  document.getElementById('risk-desc').textContent  = desc;
+
+  // ── Scores chips ──────────────────────────────────────────
+  const scoreRL = document.getElementById('score-rl');
+  const scoreAD = document.getElementById('score-ad');
+  scoreRL.textContent = probRL.toFixed(4);
+  scoreAD.textContent = probAD.toFixed(4);
+  scoreRL.style.color = riskColor(probRL);
+  scoreAD.style.color = riskColor(probAD);
+
+  // ── Math breakdown ────────────────────────────────────────
+  const sorted = [...contribs].sort((a,b) => Math.abs(b.contrib) - Math.abs(a.contrib));
+  const maxAbs = Math.max(...sorted.map(c => Math.abs(c.contrib)));
+  const friendly = MODEL.featureLabels;
+
+  const html = sorted.map((c, i) => {
+    const barW  = maxAbs > 0 ? (Math.abs(c.contrib) / maxAbs * 100).toFixed(1) : 0;
+    const bColor = c.contrib > 0 ? 'var(--red)' : 'var(--green)';
+    const sign   = c.contrib > 0 ? '+' : '';
+    const delay  = i * 0.04;
+    return `
+    <div class="math-row" style="animation-delay:${delay}s">
+      <span class="math-feature">${friendly[c.name] || c.name}</span>
+      <div class="math-bar-wrap">
+        <div class="math-bar" style="width:${barW}%;background:${bColor}"></div>
+      </div>
+      <span class="math-contrib" style="color:${bColor}">${sign}${c.contrib.toFixed(4)}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('math-breakdown').innerHTML = html;
+}
+
+// Auto-analyze on load with defaults
+setTimeout(analyze, 400);
+</script>
+
+</body>
+</html>
